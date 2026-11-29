@@ -3,7 +3,20 @@
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
 
-const DEMO_TOPICS = [
+type TopicSummary = {
+  id?: string;
+  topic_id?: string;
+  name?: string;
+  topic?: string;
+  score?: number;
+  n?: number;
+  gap?: boolean;
+};
+
+const asTopics = (value: unknown): TopicSummary[] =>
+  Array.isArray(value) ? (value as TopicSummary[]) : [];
+
+const DEMO_TOPICS: TopicSummary[] = [
   { id: "frac", name: "Fractions", score: 0.92, n: 24 },
   { id: "eq", name: "Equations", score: 0.78, n: 19 },
   { id: "geom", name: "Geometry", score: 0.55, n: 11 },
@@ -13,8 +26,8 @@ const DEMO_TOPICS = [
 ];
 
 export default function Mastery() {
-  const [data, setData] = useState<any[]>([]);
-  const [gaps, setGaps] = useState<any[]>([]);
+  const [data, setData] = useState<TopicSummary[]>([]);
+  const [gaps, setGaps] = useState<TopicSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -25,8 +38,8 @@ export default function Mastery() {
     ])
       .then(([d, g]) => {
         if (!alive) return;
-        if (Array.isArray(d)) setData(d);
-        if (Array.isArray(g)) setGaps(g);
+        setData(asTopics(d));
+        setGaps(asTopics(g));
       })
       .finally(() => setLoaded(true));
     return () => {
@@ -35,7 +48,7 @@ export default function Mastery() {
   }, []);
 
   const topics = loaded && data.length > 0 ? data : DEMO_TOPICS;
-  const gapList = loaded && gaps.length > 0 ? gaps : DEMO_TOPICS.filter((t) => t.gap || t.score < 0.4);
+  const gapList = loaded && gaps.length > 0 ? gaps : DEMO_TOPICS.filter((t) => t.gap || (t.score ?? 1) < 0.4);
 
   const avg = Math.round((topics.reduce((s, t) => s + (t.score ?? 0.5), 0) / topics.length) * 100);
   const mastered = topics.filter((t) => (t.score ?? 0.5) >= 0.75).length;
@@ -138,7 +151,7 @@ function Stat({
   );
 }
 
-function TopicRow({ t }: { t: any }) {
+function TopicRow({ t }: { t: TopicSummary }) {
   const score = t.score ?? 0.5;
   const pct = Math.round(score * 100);
   const gap = score < 0.4;

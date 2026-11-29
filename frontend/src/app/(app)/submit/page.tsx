@@ -21,8 +21,13 @@ export default function Submit() {
       });
       setStatus(`Submitted. ID ${res.data.id} — status: ${res.data.status}. Grading runs shortly.`);
       setText("");
-    } catch (e: any) {
-      setError(e.response?.data?.detail || e.message);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Unable to submit.";
+      const detail =
+        typeof error === "object" && error !== null && "response" in error
+          ? (error as { response?: { data?: { detail?: string } } }).response?.data?.detail
+          : undefined;
+      setError(detail || message);
     } finally {
       setLoading(false);
     }

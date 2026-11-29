@@ -21,7 +21,6 @@ export default function MasteryTrack({ topics, activeId, onActivate }: MasteryTr
   }
 
   const width = topics.length;
-  const maxScore = 1;
 
   return (
     <div className="rounded-xl border border-border bg-surface p-4">

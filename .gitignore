@@ -16,7 +16,11 @@ node_modules/
 *.log
 .impeccable/
 .opencode/
+.kiro/
 PRODUCT.md
 HANDOFF.md
 infra/.env.prod
 infra/.env.bak
+DEMO_PLAN.local.md
+.agents/
+skills-lock.json

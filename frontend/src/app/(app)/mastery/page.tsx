@@ -13,22 +13,22 @@ type TopicSummary = {
   gap?: boolean;
 };
 
-const asTopics = (value: unknown): TopicSummary[] =>
-  Array.isArray(value) ? (value as TopicSummary[]) : [];
+const asTopics = (value: unknown): TopicSummary[] => {
+  if (Array.isArray(value)) return value as TopicSummary[];
+  if (
+    value &&
+    typeof value === "object" &&
+    Array.isArray((value as { data?: unknown }).data)
+  ) {
+    return (value as { data: TopicSummary[] }).data;
+  }
+  return [];
+};
 
-const DEMO_TOPICS: TopicSummary[] = [
-  { id: "frac", name: "Fractions", score: 0.92, n: 24 },
-  { id: "eq", name: "Equations", score: 0.78, n: 19 },
-  { id: "geom", name: "Geometry", score: 0.55, n: 11 },
-  { id: "ratio", name: "Ratios", score: 0.38, n: 8, gap: true },
-  { id: "pct", name: "Percents", score: 0.84, n: 15 },
-  { id: "graph", name: "Graphs", score: 0.61, n: 13 },
-];
 
 export default function Mastery() {
   const [data, setData] = useState<TopicSummary[]>([]);
   const [gaps, setGaps] = useState<TopicSummary[]>([]);
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -40,17 +40,18 @@ export default function Mastery() {
         if (!alive) return;
         setData(asTopics(d));
         setGaps(asTopics(g));
-      })
-      .finally(() => setLoaded(true));
+      });
     return () => {
       alive = false;
     };
   }, []);
 
-  const topics = loaded && data.length > 0 ? data : DEMO_TOPICS;
-  const gapList = loaded && gaps.length > 0 ? gaps : DEMO_TOPICS.filter((t) => t.gap || (t.score ?? 1) < 0.4);
+  const topics = data;
+  const gapList = gaps;
 
-  const avg = Math.round((topics.reduce((s, t) => s + (t.score ?? 0.5), 0) / topics.length) * 100);
+  const avg = topics.length
+    ? Math.round((topics.reduce((s, t) => s + (t.score ?? 0.5), 0) / topics.length) * 100)
+    : 0;
   const mastered = topics.filter((t) => (t.score ?? 0.5) >= 0.75).length;
 
   return (

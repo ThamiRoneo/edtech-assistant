@@ -34,6 +34,10 @@ services:
         value: gpt-4o
       - key: CORS_ORIGINS
         sync: false
+      - key: DEMO_MODE
+        sync: false
+      - key: DEMO_JWT_SECRET
+        sync: false
       - key: TRUSTED_PROXIES
         value: "*"
       - key: RATE_LIMIT_FAIL_CLOSED

@@ -3,7 +3,14 @@
 import { useState } from "react";
 import api from "@/lib/api";
 
-const DEMO_ITEMS = [
+type AssessmentItem = {
+  id: string;
+  question_text: string;
+  choices: string[];
+  answer: string;
+};
+
+const DEMO_ITEMS: AssessmentItem[] = [
   {
     id: "q1",
     question_text: "A recipe calls for 3 cups of flour for every 2 cups of sugar. If you use 9 cups of flour, how many cups of sugar do you need?",
@@ -25,7 +32,7 @@ const DEMO_ITEMS = [
 ];
 
 export default function Assess() {
-  const [items, setItems] = useState<any[]>([]);
+  const [items, setItems] = useState<AssessmentItem[]>([]);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -34,7 +41,8 @@ export default function Assess() {
     setLoading(true);
     try {
       const res = await api.post("/assessments/generate", { count: 5 });
-      setItems(res.data.items || []);
+      const incoming = res.data?.items;
+      setItems(Array.isArray(incoming) ? incoming : []);
       setAnswers({});
       setSubmitted(false);
     } catch {
@@ -97,7 +105,7 @@ export default function Assess() {
                 </p>
               </div>
               <div className="mt-3 ml-9 space-y-1.5">
-                {item.choices?.map((c: string, i: number) => {
+                {item.choices.map((c, i) => {
                   const selected = answers[item.id] === c;
                   const isCorrect =
                     submitted && c === item.answer;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { API_BASE, getAuthHeaders } from "@/lib/api";
 
 const SUGGESTIONS = [
   "Help me solve 3x + 5 = 20",
@@ -40,57 +41,65 @@ export default function Tutor() {
     setMessages((m) => [...m, { role: "assistant", content: "" }]);
 
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1"}/tutor/chat`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message: userMsg }),
-        }
-      );
+      const res = await fetch(`${API_BASE}/tutor/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
+        body: JSON.stringify({ message: userMsg }),
+      });
+
+      if (!res.ok) {
+        const body = await res.text();
+        let detail = body;
+        try {
+          const parsed = JSON.parse(body);
+          if (typeof parsed.detail === "string") detail = parsed.detail;
+        } catch {}
+        throw new Error(
+          detail ? `Tutor request failed (${res.status}): ${detail}` : `Tutor request failed (${res.status})`
+        );
+      }
+
       const reader = res.body?.getReader();
       const decoder = new TextDecoder();
       let full = "";
+      let buffer = "";
+
+      const handleEvent = (event: string) => {
+        if (!event.startsWith("data: ")) return;
+        const data = event.slice(6);
+        if (data === "[DONE]") return;
+        try {
+          const j = JSON.parse(data);
+          if (typeof j.token === "string") {
+            full += j.token;
+            setMessages((m) => {
+              const next = [...m];
+              next[assistantIdx] = { role: "assistant", content: full };
+              return next;
+            });
+          }
+        } catch {}
+      };
+
       while (reader) {
         const { done, value } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() ?? "";
+        for (const event of events) handleEvent(event);
         if (done) break;
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n\n");
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            const data = line.slice(6);
-            if (data === "[DONE]") break;
-            try {
-              const j = JSON.parse(data);
-              if (j.token) {
-                full += j.token;
-                setMessages((m) => {
-                  const next = [...m];
-                  next[assistantIdx] = { role: "assistant", content: full };
-                  return next;
-                });
-              }
-            } catch {}
-          }
-        }
       }
+      handleEvent(buffer);
+
       if (!full) {
-        setMessages((m) => {
-          const next = [...m];
-          next[assistantIdx] = {
-            role: "assistant",
-            content: "Let us think step by step. What problem are you working on?",
-          };
-          return next;
-        });
+        throw new Error("The tutor returned an empty response. Please try again.");
       }
-    } catch {
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "The tutor is unavailable. Please try again.";
       setMessages((m) => {
         const next = [...m];
-        next[assistantIdx] = {
-          role: "assistant",
-          content: "Let us think step by step. What problem are you working on?",
-        };
+        next[assistantIdx] = { role: "assistant", content: message };
         return next;
       });
     } finally {

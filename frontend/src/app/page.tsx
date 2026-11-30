@@ -33,7 +33,7 @@ export default function Landing() {
               Math confidence, built one solution at a time.
             </h1>
             <p className="mt-5 text-lg lg:text-xl text-muted max-w-xl">
-              Get rubric-grounded feedback on every answer, see exactly where you're growing, and close gaps with practice that adapts to you.
+              Get rubric-grounded feedback on every answer, see exactly where you&apos;re growing, and close gaps with practice that adapts to you.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href="/sign-up" className="rounded-lg bg-primary px-7 py-3 text-sm font-semibold text-white hover:bg-primary-600 transition-colors shadow-sm">Start learning free</Link>

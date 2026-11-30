@@ -1,8 +1,8 @@
-import os
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict
 
 import httpx
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 from cachetools import TTLCache
@@ -11,8 +11,27 @@ from app.core.config import settings
 
 security = HTTPBearer(auto_error=False)
 
+DEMO_TOKEN_TTL_SECONDS = 900
+
 _jwks_cache = TTLCache(maxsize=1, ttl=300)
 _jwks_lock = None
+
+
+def create_demo_token() -> str:
+    if not settings.DEMO_MODE:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    if not settings.DEMO_JWT_SECRET:
+        raise HTTPException(status_code=503, detail="Demo auth unavailable")
+
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": settings.DEMO_USER_ID,
+        "email": settings.DEMO_USER_EMAIL,
+        "demo": True,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(seconds=DEMO_TOKEN_TTL_SECONDS)).timestamp()),
+    }
+    return jwt.encode(payload, settings.DEMO_JWT_SECRET, algorithm="HS256")
 
 
 def _get_jwks_lock():
@@ -60,6 +79,23 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     token = credentials.credentials
     try:
+        if settings.DEMO_MODE and settings.DEMO_JWT_SECRET:
+            try:
+                demo_payload = jwt.decode(
+                    token,
+                    settings.DEMO_JWT_SECRET,
+                    algorithms=["HS256"],
+                    options={"verify_aud": False},
+                )
+            except JWTError:
+                pass
+            else:
+                if (
+                    demo_payload.get("demo") is True
+                    and demo_payload.get("sub") == settings.DEMO_USER_ID
+                ):
+                    return demo_payload
+
         unverified_header = jwt.get_unverified_header(token)
         kid = unverified_header.get("kid")
         jwks = await get_jwks()

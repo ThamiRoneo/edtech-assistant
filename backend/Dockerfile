@@ -14,4 +14,7 @@ COPY . .
 
 EXPOSE 8000
 
-CMD sh -c "gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w ${WEB_CONCURRENCY:-1} -b 0.0.0.0:${PORT:-8000} --timeout 60 --graceful-timeout 30"
+# Demo deployment runs the Celery worker in the same container as the web
+# service to avoid a second always-on Render service. Local Compose overrides
+# this command and keeps its dedicated celery_worker container.
+CMD sh -c "if [ \"${EMBED_CELERY_WORKER:-true}\" != \"false\" ]; then celery -A app.tasks worker --loglevel=info --concurrency=1 & fi; exec gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w ${WEB_CONCURRENCY:-1} -b 0.0.0.0:${PORT:-8000} --timeout 60 --graceful-timeout 30"

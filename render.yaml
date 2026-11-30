@@ -42,12 +42,5 @@ services:
         value: "*"
       - key: RATE_LIMIT_FAIL_CLOSED
         value: "true"
-  - type: worker
-    name: edtech-assistant-worker
-    env: docker
-    dockerfilePath: ./backend/Dockerfile
-    dockerContext: ./backend
-    dockerCommand: celery -A app.tasks worker --loglevel=info --concurrency=4
-    plan: starter
-    envVars:
-      - fromGroup: edtech-assistant-api
+# Celery runs inside the web container (see backend/Dockerfile) to avoid a
+# second paid Render worker service.

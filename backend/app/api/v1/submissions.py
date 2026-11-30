@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 
+from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import get_current_user
 from app.core.errors import NotFoundError, ValidationError, ConflictError
@@ -17,10 +18,14 @@ import hashlib
 
 router = APIRouter()
 
-try:
-    redis_client = Redis.from_url("redis://localhost:6379/0", decode_responses=True)
-except Exception:
-    redis_client = None
+def get_redis_client() -> Redis | None:
+    try:
+        return Redis.from_url(settings.REDIS_URL, decode_responses=True)
+    except Exception:
+        return None
+
+
+redis_client = get_redis_client()
 
 
 @router.post("/", response_model=SubmissionOut)

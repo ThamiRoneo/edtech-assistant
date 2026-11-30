@@ -60,12 +60,15 @@ def create_submission(
                 return json.loads(cached["response"])
         redis_client.setex(key, 3600, json.dumps({"status": "in_progress", "request_hash": request_hash}))
 
+    from datetime import datetime, timezone
+
     sub = Submission(
         user_id=u.id,
         topic_id=data.topic_id,
         content_text=data.content_text,
         image_keys=data.image_keys or [],
         status="pending",
+        created_at=datetime.now(timezone.utc),
     )
     db.add(sub)
     db.commit()

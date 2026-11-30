@@ -34,6 +34,8 @@ def grade_submission(self, submission_id: str):
         graded_by = result.get("graded_by", "llm")
         status = "graded" if graded_by == "llm" else "needs_review"
 
+        from datetime import datetime, timezone
+
         mark = Mark(
             submission_id=sub.id,
             rubric_id=rubric.id if rubric else None,
@@ -42,6 +44,7 @@ def grade_submission(self, submission_id: str):
             max_score=result.get("max_score", 1) or 1,
             feedback=result.get("feedback", ""),
             graded_by=graded_by,
+            created_at=datetime.now(timezone.utc),
         )
         db.add(mark)
         sub.status = status

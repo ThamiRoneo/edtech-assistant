@@ -30,16 +30,18 @@ class GradingService:
         try:
             result = await llm_client.grade_with_vision(messages, model=settings.LLM_MODEL_GRADE)
         except Exception as e:
-            # deterministic fallback
-            total = 0
-            maxs = 0
-            scores = []
-            for c in rubric_criteria:
-                m = c.get("max_points", 1)
-                scores.append({"name": c.get("name"), "score": m, "max": m, "comment": "Rubric-based scoring (fallback)"})
-                total += m
-                maxs += m
-            result = {"scores": scores, "total_score": total, "max_score": maxs or 1, "feedback": f"Graded with rubric fallback: {str(e)[:100]}"}
+            maxs = sum(c.get("max_points", 1) for c in rubric_criteria) or 1
+            result = {
+                "scores": [],
+                "total_score": 0,
+                "max_score": maxs,
+                "feedback": (
+                    "Automated grading is temporarily unavailable. This submission "
+                    "was not scored; please try again."
+                ),
+                "graded_by": "unavailable",
+            }
+        result.setdefault("graded_by", "llm")
         if "scores" not in result:
             raise ValueError("Invalid grading result")
         if not result.get("max_score"):

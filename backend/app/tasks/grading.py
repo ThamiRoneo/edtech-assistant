@@ -31,6 +31,9 @@ def grade_submission(self, submission_id: str):
             grading_service.grade(sub.content_text, sub.image_keys or [], rubric_criteria)
         )
 
+        graded_by = result.get("graded_by", "llm")
+        status = "graded" if graded_by == "llm" else "needs_review"
+
         mark = Mark(
             submission_id=sub.id,
             rubric_id=rubric.id if rubric else None,
@@ -38,12 +41,12 @@ def grade_submission(self, submission_id: str):
             total_score=result.get("total_score", 0),
             max_score=result.get("max_score", 1) or 1,
             feedback=result.get("feedback", ""),
-            graded_by="llm",
+            graded_by=graded_by,
         )
         db.add(mark)
-        sub.status = "graded"
+        sub.status = status
 
-        if sub.topic_id and mark.max_score and mark.max_score > 0:
+        if status == "graded" and sub.topic_id and mark.max_score and mark.max_score > 0:
             m = db.query(Mastery).filter(Mastery.user_id == sub.user_id, Mastery.topic_id == sub.topic_id).first()
             ratio = mark.total_score / mark.max_score
             if not m:

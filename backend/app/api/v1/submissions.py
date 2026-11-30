@@ -7,8 +7,9 @@ from app.core.db import get_db
 from app.core.security import get_current_user
 from app.core.errors import NotFoundError, ValidationError, ConflictError
 from app.core.rate_limit import rate_limit
-from app.schemas.submission import SubmissionCreate, SubmissionOut
+from app.schemas.submission import MarkOut, SubmissionCreate, SubmissionOut
 from app.schemas.pagination import PaginationParams, PaginatedResponse
+from app.models.marks import Mark
 from app.models.submission import Submission
 from app.models.user import User
 from app.tasks.grading import grade_submission
@@ -103,3 +104,21 @@ def get_submission(submission_id: str, db: Session = Depends(get_db), user=Depen
     if not sub or not u or sub.user_id != u.id:
         raise NotFoundError("Submission not found")
     return sub
+
+
+@router.get("/{submission_id}/mark", response_model=MarkOut)
+def get_submission_mark(
+    submission_id: str,
+    db: Session = Depends(get_db),
+    user=Depends(get_current_user),
+):
+    clerk_id = user.get("sub")
+    u = db.query(User).filter(User.clerk_id == clerk_id).first()
+    sub = db.query(Submission).filter(Submission.id == submission_id).first()
+    if not sub or not u or sub.user_id != u.id:
+        raise NotFoundError("Submission not found")
+
+    mark = db.query(Mark).filter(Mark.submission_id == sub.id).first()
+    if not mark:
+        raise NotFoundError("Mark not found")
+    return mark

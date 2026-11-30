@@ -10,6 +10,19 @@ class SubmissionCreate(BaseModel):
     image_keys: Optional[List[str]] = None
 
 
+class MarkOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    submission_id: UUID
+    scores: Optional[List[dict]] = None
+    total_score: Optional[float] = None
+    max_score: Optional[float] = None
+    feedback: Optional[str] = None
+    graded_by: Optional[str] = None
+    created_at: datetime
+
+
 class SubmissionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

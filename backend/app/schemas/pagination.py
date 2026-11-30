@@ -14,6 +14,11 @@ class PaginationParams(BaseModel):
         return (self.page - 1) * self.page_size
 
     @property
+    def offset(self) -> int:
+        """Alias for skip, used by offset() calls and response payloads."""
+        return self.skip
+
+    @property
     def limit(self) -> int:
         return self.page_size
 

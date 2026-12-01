@@ -36,8 +36,8 @@ class GradingService:
                 "total_score": 0,
                 "max_score": maxs,
                 "feedback": (
-                    "Automated grading is temporarily unavailable. This submission "
-                    "was not scored; please try again."
+                    "Automated grading is temporarily unavailable: "
+                    f"{str(e)[:240]}. This submission was not scored; please try again."
                 ),
                 "graded_by": "unavailable",
             }

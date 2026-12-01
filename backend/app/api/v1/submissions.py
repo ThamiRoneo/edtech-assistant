@@ -73,7 +73,10 @@ def create_submission(
     db.add(sub)
     db.commit()
     db.refresh(sub)
-    grade_submission.delay(str(sub.id))
+    try:
+        grade_submission.delay(str(sub.id))
+    except Exception as exc:  # pragma: no cover - diagnostic
+        raise HTTPException(status_code=500, detail=f"enqueue failed: {exc}")
 
     if idempotency_key and redis_client:
         key = f"idempotency:submission:{idempotency_key}"

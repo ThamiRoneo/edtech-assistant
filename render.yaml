@@ -27,11 +27,11 @@ services:
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_API_BASE
-        value: https://api.openai.com/v1
+        value: https://generativelanguage.googleapis.com/v1beta/openai
       - key: LLM_MODEL_GRADE
-        value: gpt-4o-mini
+        value: gemini-3.5-flash-lite
       - key: LLM_MODEL_TUTOR
-        value: gpt-4o
+        value: gemini-3.5-flash-lite
       - key: CORS_ORIGINS
         sync: false
       - key: DEMO_MODE

@@ -1,4 +1,4 @@
-# EdTech Assistant
+# opengradeloop
 
 AI-powered math tutoring for K-12 students. Submit work for rubric-grounded grading, track per-topic mastery with gap reports, take adaptive practice assessments, and learn with a Socratic tutor.
 
@@ -16,7 +16,7 @@ AI-powered math tutoring for K-12 students. Submit work for rubric-grounded grad
 - **Frontend**: Next.js 16, TypeScript, Tailwind CSS v4, Clerk auth
 - **Backend**: FastAPI, SQLAlchemy, Alembic, Postgres with pgvector
 - **Workers**: Celery, Redis
-- **AI/ML**: OpenAI for grading and tutoring, pgvector for retrieval
+- **AI/ML**: Gemini free tier for grading and tutoring (OpenAI-compatible endpoint), pgvector for retrieval
 
 ## Quick start (local)
 

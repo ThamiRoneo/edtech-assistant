@@ -30,9 +30,9 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
             <Link href="/" className="flex items-center gap-2.5">
-              <Mark />
-              <span className="text-lg font-bold tracking-tight">EdTech</span>
-              <span className="text-lg font-semibold text-primary">Assistant</span>
+              <LoopMark />
+              <span className="text-lg font-bold tracking-tight">opengrade</span>
+              <span className="text-lg font-semibold text-primary">loop</span>
             </Link>
             <p className="mt-3 text-sm text-muted max-w-sm">
               AI-powered math tutoring for K-12 students. Curriculum-aligned mastery tracking, rubric-grounded grading, and Socratic tutoring.
@@ -74,7 +74,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p className="text-xs text-muted">© {new Date().getFullYear()} EdTech Assistant. All rights reserved.</p>
+          <p className="text-xs text-muted">© {new Date().getFullYear()} opengradeloop. All rights reserved.</p>
           <p className="text-xs text-muted">Built for K-12 learners.</p>
         </div>
       </div>
@@ -82,12 +82,12 @@ export default function Footer() {
   );
 }
 
-function Mark() {
+function LoopMark() {
   return (
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-      <rect x="3" y="3" width="22" height="22" rx="7" fill="#7C3AED" />
-      <path d="M9 18l4-10 5 10" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="14" cy="13.5" r="1.4" fill="#7C3AED" />
+    <svg width="28" height="28" viewBox="0 0 256 256" aria-hidden="true">
+      <path d="M 191,65 A 90,90 0 0,1 65,191 A 90,90 0 0,1 191,191" 
+            fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
+      <path d="M 191,191 L 175,175 L 191,175 Z" fill="currentColor"/>
     </svg>
   );
 }

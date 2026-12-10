@@ -13,9 +13,9 @@ from app.core import redis as redis_core
 from app.core import db as db_core
 
 app = FastAPI(
-    title="EdTech Assistant API",
+    title="opengradeloop API",
     version="0.1.0",
-    description="API for EdTech Assistant - AI-powered math tutoring platform",
+    description="API for opengradeloop - AI-powered math tutoring platform",
     docs_url="/docs" if settings.ENVIRONMENT != "production" else None,
     redoc_url="/redoc" if settings.ENVIRONMENT != "production" else None,
 )

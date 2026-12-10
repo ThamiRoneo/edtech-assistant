@@ -21,7 +21,7 @@ export default function Rail() {
       style={{ width: "var(--shell-rail-w)", height: "100vh" }}
     >
       <div className="px-5 pt-5 pb-4">
-        <BrandLogo />
+        <BrandLogo markClassName="text-primary" />
       </div>
 
       <nav className="flex-1 px-3 pb-4 space-y-1">

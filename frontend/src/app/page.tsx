@@ -13,7 +13,7 @@ export default function Landing() {
     <main className="min-h-screen bg-background">
       <nav className="border-b border-border/60 bg-surface/80 backdrop-blur">
         <div className="max-w-6xl mx-auto flex items-center justify-between px-6 py-4">
-          <BrandLogo />
+          <BrandLogo markClassName="text-primary" />
           <div className="flex items-center gap-3">
             <Link href="/sign-in" className="px-3 py-2 text-sm hover:text-primary">Log In</Link>
             <Link href="/sign-up" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-600">Sign Up</Link>

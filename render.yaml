@@ -35,6 +35,7 @@ services:
       - key: CORS_ORIGINS
         sync: false
       - key: DEMO_MODE
+        value: false
         sync: false
       - key: DEMO_JWT_SECRET
         sync: false

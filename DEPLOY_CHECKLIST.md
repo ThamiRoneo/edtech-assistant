@@ -12,7 +12,7 @@
 ## Build/Deploy
 - [ ] Run migrations: `alembic upgrade head` (or migrate service)
 - [ ] Deploy backend (gunicorn) with health checks
-- [ ] Deploy Celery worker separately
+- [ ] Confirm Celery processing (separate worker, or embedded worker in web; Render uses embedded by default)
 - [ ] Deploy frontend to Vercel or container (standalone)
 - [ ] Configure TLS (Caddy/platform LB)
 - [ ] Set up reverse proxy to backend

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BrandLogo, { BRAND_NAME } from "@/components/BrandLogo";
 
 const SOCIAL = [
   {
@@ -25,15 +26,11 @@ const SOCIAL = [
 
 export default function Footer() {
   return (
-    <footer className="border-t border-border/60 mt-16">
+    <footer className="border-t border-border/60 mt-16 bg-surface/80 backdrop-blur">
       <div className="max-w-6xl mx-auto px-6 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
-            <Link href="/" className="flex items-center gap-2.5">
-              <LoopMark />
-              <span className="text-lg font-bold tracking-tight">opengrade</span>
-              <span className="text-lg font-semibold text-primary">loop</span>
-            </Link>
+            <BrandLogo />
             <p className="mt-3 text-sm text-muted max-w-sm">
               AI-powered math tutoring for K-12 students. Curriculum-aligned mastery tracking, rubric-grounded grading, and Socratic tutoring.
             </p>
@@ -74,21 +71,11 @@ export default function Footer() {
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p className="text-xs text-muted">© {new Date().getFullYear()} opengradeloop. All rights reserved.</p>
+          <p className="text-xs text-muted">© {new Date().getFullYear()} {BRAND_NAME}. All rights reserved.</p>
           <p className="text-xs text-muted">Built for K-12 learners.</p>
         </div>
       </div>
     </footer>
-  );
-}
-
-function LoopMark() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 256 256" aria-hidden="true">
-      <path d="M 191,65 A 90,90 0 0,1 65,191 A 90,90 0 0,1 191,191" 
-            fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
-      <path d="M 191,191 L 175,175 L 191,175 Z" fill="currentColor"/>
-    </svg>
   );
 }
 

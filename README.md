@@ -38,9 +38,12 @@ celery -A app.tasks worker --loglevel=info
 ### Frontend (Next.js)
 ```bash
 cd frontend
-npm install
-npm run dev  # http://localhost:3000
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev  # http://localhost:3000
 ```
+
+Create `frontend/.env.local` if you need to override the API or Clerk settings; see `frontend/README.md`.
 
 ### Docker (full stack)
 ```bash
@@ -50,4 +53,26 @@ docker compose up --build
 
 ## Environment variables
 
-See `infra/.env.example`. Required: `DATABASE_URL`, `REDIS_URL`, `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_JWKS_URL`, `OPENAI_API_KEY`.
+No secrets are committed. Copy relevant names from `infra/.env.example` (local) or `infra/.env.prod.example` (production); frontend-only settings are not in those backend templates.
+
+### Frontend
+
+Create `frontend/.env.local`:
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<clerk-publishable-key>
+CLERK_SECRET_KEY=<clerk-secret-key>
+```
+
+- `NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000/api/v1`; it and other `NEXT_PUBLIC_*` values are baked in at build time.
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` is the frontend Clerk key name. `CLERK_PUBLISHABLE_KEY` is the backend name for the Clerk publishable key.
+- `CLERK_SECRET_KEY` is server-only. Set `NEXT_PUBLIC_*` values before `pnpm build`, especially when building a production container.
+
+### Backend
+
+Full local stack reads `infra/.env`. Relevant names include `DATABASE_URL`, `REDIS_URL`, `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CLERK_JWKS_URL`, `CLERK_ISSUER`, `CLERK_AUDIENCE`, `OPENAI_API_KEY`, and `CORS_ORIGINS`. Production secrets are platform/deployment environment variables; never commit `.env` or `.env.prod`.
+
+### Clerk key mapping
+
+Use the same Clerk application keys in the appropriate server-side env stores: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` for `@clerk/nextjs`, `CLERK_PUBLISHABLE_KEY` for backend code that reads it, `CLERK_SECRET_KEY` for server auth, and `CLERK_JWKS_URL` for backend JWT verification. `CLERK_ISSUER` and `CLERK_AUDIENCE` are optional backend JWT checks unless enforcement is required.

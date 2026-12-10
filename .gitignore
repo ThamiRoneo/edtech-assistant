@@ -24,3 +24,5 @@ infra/.env.bak
 DEMO_PLAN.local.md
 .agents/
 skills-lock.json
+frontend/test-results/
+frontend/playwright-report/

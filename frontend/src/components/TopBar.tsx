@@ -38,7 +38,7 @@ export default function TopBar() {
 
 function activeLabel(pathname: string): string {
   const found = NAV.find((n) => pathname === n.href || pathname.startsWith(n.href + "/"));
-  return found ? found.label : "EdTech Assistant";
+  return found ? found.label : "opengradeloop";
 }
 
 function ChevronIcon() {

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>opengradeloop logo</title><g transform="translate(-76.6 -81.72) scale(1.494)">
+  <!-- Concept A final: three-quarter circle loop with gap on right, arrowhead closing toward gap -->
+  <!-- Outer arc (top edge of the band) -->
+  <path d="M 191,65 A 90,90 0 0,1 65,191 A 90,90 0 0,1 191,191" 
+        fill="none" stroke="#7C3AED" stroke-width="24" stroke-linecap="round"/>
+  <!-- Arrowhead pointing up-left toward the gap (45 degrees) -->
+  <path d="M 191,191 L 175,175 L 191,175 Z" fill="#7C3AED"/>
+</g></svg>

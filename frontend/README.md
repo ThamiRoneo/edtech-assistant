@@ -1,36 +1,69 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# opengradeloop frontend
 
-## Getting Started
+Next.js 16 + React 19 + TypeScript + Tailwind CSS v4 + Clerk auth.
 
-First, run the development server:
+Application routes are in `src/app`; shared components are in `src/components`; API helpers are in `src/lib`.
+
+## Local development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd frontend
+corepack enable
+pnpm install --frozen-lockfile
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create `frontend/.env.local` (ignored by git):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<clerk-publishable-key>
+CLERK_SECRET_KEY=<clerk-secret-key>
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000/api/v1`.
+- `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and other `NEXT_PUBLIC_*` values are inlined at **build time**.
+- `CLERK_SECRET_KEY` is server-only and must not be exposed to client components.
+- Keep real keys in local environment files or deployment secrets; do not commit them.
 
-## Learn More
+```bash
+pnpm dev  # http://localhost:3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Checks and production build
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`pnpm build` produces a standard Next.js production build. Because `next.config.ts` sets `output: "standalone"`, it also emits `.next/standalone`. `.next/static` and `public` must be served alongside the standalone server. `pnpm start` runs Next.js in production against the regular `.next` output.
 
-## Deploy on Vercel
+## Routes emitted by `pnpm build`
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `/` — landing page
+- `/_not-found` — Next.js not-found page
+- `/assess` — adaptive practice
+- `/dashboard` — dashboard
+- `/home` — redirects to `/`
+- `/mastery` — mastery and gap reports
+- `/submit` — submit work
+- `/tutor` — Socratic tutor
+- `/sign-in/[[...sign-in]]` — Clerk sign-in (dynamic)
+- `/sign-up/[[...sign-up]]` — Clerk sign-up (dynamic)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Styling
+
+Tailwind CSS v4 is configured in `src/app/globals.css`. Typography uses the committed system font stack; no external Geist font is downloaded.
+
+## Deployment
+
+### Vercel
+
+Set at least `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and `CLERK_SECRET_KEY`. Because API and `NEXT_PUBLIC_*` values are baked in at build time, set `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` before building. `CLERK_SECRET_KEY` remains a server-side deployment secret. Ensure backend `CORS_ORIGINS` allows the frontend origin.
+
+### Standalone container
+
+`frontend/Dockerfile` builds the standalone output, copies `.next/standalone`, `.next/static`, and `public`, and starts `node server.js`. The container exposes `PORT=3000`. Build-time `NEXT_PUBLIC_*` values must be present when `pnpm build` runs inside the image; runtime server secrets belong in container secrets.
+
+This repository has no frontend service in local Docker Compose or `render.yaml`; frontend deployment is external (for example Vercel) or a separately built container.

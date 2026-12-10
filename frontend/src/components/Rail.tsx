@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import BrandLogo from "@/components/BrandLogo";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: "home" },
@@ -16,17 +17,11 @@ export default function Rail() {
 
   return (
     <aside
-      className="fixed top-0 left-0 z-30 flex flex-col"
+      className="fixed top-0 left-0 z-30 flex flex-col bg-surface/80 backdrop-blur"
       style={{ width: "var(--shell-rail-w)", height: "100vh" }}
     >
       <div className="px-5 pt-5 pb-4">
-        <Link href="/" className="flex items-center gap-2.5">
-          <LoopMark />
-          <span className="text-lg font-bold tracking-tight text-foreground">
-            opengrade
-          </span>
-          <span className="text-lg font-semibold text-primary">loop</span>
-        </Link>
+        <BrandLogo />
       </div>
 
       <nav className="flex-1 px-3 pb-4 space-y-1">
@@ -63,16 +58,6 @@ export default function Rail() {
         </div>
       </div>
     </aside>
-  );
-}
-
-function LoopMark() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 256 256" aria-hidden="true">
-      <path d="M 191,65 A 90,90 0 0,1 65,191 A 90,90 0 0,1 191,191" 
-            fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round"/>
-      <path d="M 191,191 L 175,175 L 191,175 Z" fill="currentColor"/>
-    </svg>
   );
 }
 

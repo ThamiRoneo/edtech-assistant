@@ -10,6 +10,7 @@ const NAV = [
   { href: "/mastery", label: "Mastery", icon: MasteryIcon },
   { href: "/assess", label: "Practice", icon: AssessIcon },
   { href: "/tutor", label: "Tutor", icon: TutorIcon },
+  { href: "/submissions", label: "Submissions", icon: SubmissionsIcon },
 ];
 
 export default function TopBar() {
@@ -87,6 +88,14 @@ function TutorIcon() {
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
       <path d="M2 13V6a5 5 0 015-5h6a5 5 0 015 5v7" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
       <path d="M7 16h4l-4 2v-2" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function SubmissionsIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+      <path d="M5 2h9v14H5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M7.5 6h4M7.5 9h4M7.5 12h2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }

@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import api from "@/lib/api";
 
 const StatCard = dynamic(() => import("@/components/StatCard"), {
   loading: () => <div className="h-24 rounded-xl border border-border bg-surface animate-pulse" />,
@@ -10,27 +13,72 @@ const MasteryTrack = dynamic(() => import("@/components/MasteryTrack"), {
   loading: () => <div className="h-48 rounded-xl border border-border bg-surface animate-pulse" />,
 });
 
-const DEMO_TOPICS = [
-  { id: "frac", name: "Fractions", score: 0.92 },
-  { id: "eq", name: "Equations", score: 0.78 },
-  { id: "geom", name: "Geometry", score: 0.55 },
-  { id: "ratio", name: "Ratios", score: 0.38, gap: true },
-  { id: "pct", name: "Percents", score: 0.84 },
-  { id: "graph", name: "Graphs", score: 0.61 },
-];
+type SummaryTopic = {
+  id?: string;
+  topic_id?: string;
+  name?: string;
+  topic?: string;
+  score?: number;
+  attempts?: number;
+  gap?: boolean;
+  mastered?: boolean;
+};
 
-const RECENT = [
-  { id: "r1", topic: "Fractions", score: "18/20", when: "Today", ok: true },
-  { id: "r2", topic: "Equations", score: "11/15", when: "Yesterday", ok: false },
-  { id: "r3", topic: "Percents", score: "16/16", when: "2 days ago", ok: true },
-];
+type RecentSubmission = {
+  id: string;
+  topic_name?: string | null;
+  topic_id?: string | null;
+  status?: string;
+  total_score?: number | null;
+  max_score?: number | null;
+  created_at?: string | null;
+};
+
+type DashboardSummary = {
+  overall_mastery: number;
+  topics_mastered: number;
+  topics_tracked: number;
+  gap_count: number;
+  submissions_graded: number;
+  topics: SummaryTopic[];
+  recent_submissions: RecentSubmission[];
+};
+
+function formatDate(value?: string | null): string {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
+}
 
 export default function Dashboard() {
-  const mastered = DEMO_TOPICS.filter((t) => t.score >= 0.75 && !t.gap).length;
-  const gaps = DEMO_TOPICS.filter((t) => t.gap || t.score < 0.4).length;
-  const avg = Math.round(
-    (DEMO_TOPICS.reduce((s, t) => s + t.score, 0) / DEMO_TOPICS.length) * 100
-  );
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/dashboard/summary")
+      .then((res) => {
+        if (!alive) return;
+        setSummary(res.data as DashboardSummary);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setError("Unable to load your progress right now. Please try again shortly.");
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const loading = summary === null && !error;
+  const topics = (summary?.topics ?? []).map((t) => ({
+    id: t.id ?? t.topic_id ?? t.name ?? t.topic ?? "",
+    name: t.name ?? t.topic ?? "Topic",
+    score: t.score ?? 0,
+    gap: t.gap,
+  }));
+  const recent = summary?.recent_submissions ?? [];
 
   return (
     <div className="space-y-6">
@@ -41,44 +89,91 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Overall mastery" value={`${avg}%`} hint="across all topics" />
-        <StatCard label="Topics mastered" value={mastered} hint="of 6 tracked" />
-        <StatCard label="Gap areas" value={gaps} hint="needs attention" trend="down" />
-        <StatCard label="Submissions graded" value="14" hint="this month" trend="up" />
-      </div>
-
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2">
-          <MasteryTrack topics={DEMO_TOPICS} />
+      {error && (
+        <div className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
+          {error}
         </div>
+      )}
 
-        <div className="rounded-xl border border-border bg-surface p-4">
-          <h3 className="text-sm font-semibold mb-3">Recent submissions</h3>
-          <ul className="divide-y divide-border">
-            {RECENT.map((r) => (
-              <li key={r.id} className="py-3 first:pt-0 last:pb-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium">{r.topic}</span>
-                  <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      r.ok
-                        ? "bg-success/10 text-success"
-                        : "bg-danger/10 text-danger"
-                    }`}
+      {loading ? (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-hidden="true">
+            <div className="h-24 rounded-xl border border-border bg-surface animate-pulse" />
+            <div className="h-24 rounded-xl border border-border bg-surface animate-pulse" />
+            <div className="h-24 rounded-xl border border-border bg-surface animate-pulse" />
+            <div className="h-24 rounded-xl border border-border bg-surface animate-pulse" />
+          </div>
+          <div className="h-48 rounded-xl border border-border bg-surface animate-pulse" aria-hidden="true" />
+        </>
+      ) : summary ? (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard
+              label="Overall mastery"
+              value={`${Math.round((summary.overall_mastery ?? 0) * 100)}%`}
+              hint="across all topics"
+            />
+            <StatCard
+              label="Topics mastered"
+              value={summary.topics_mastered}
+              hint={`of ${summary.topics_tracked} tracked`}
+            />
+            <StatCard label="Gap areas" value={summary.gap_count} hint="needs attention" trend="down" />
+            <StatCard label="Submissions graded" value={summary.submissions_graded} hint="graded" trend="up" />
+          </div>
+
+          <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+            <div className="xl:col-span-2">
+              {topics.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-surface/60 p-10 text-center">
+                  <p className="text-sm text-muted">
+                    No topics tracked yet. Submit some work to start building your mastery.
+                  </p>
+                  <Link
+                    href="/submit"
+                    className="mt-3 inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-600"
                   >
-                    {r.ok ? "Mastered" : "Needs work"}
-                  </span>
+                    Start with Submit
+                  </Link>
                 </div>
-                <div className="flex items-center justify-between mt-1">
-                  <span className="text-xs text-muted">{r.score}</span>
-                  <span className="text-xs text-muted">{r.when}</span>
+              ) : (
+                <MasteryTrack topics={topics} />
+              )}
+            </div>
+
+            <div className="rounded-xl border border-border bg-surface p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-semibold">Recent submissions</h3>
+                  <Link href="/submissions" className="text-xs font-semibold text-primary hover:underline">
+                    View all
+                  </Link>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+                {recent.length === 0 ? (
+                  <p className="text-sm text-muted">No submissions yet.</p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {recent.map((r) => (
+                      <li key={r.id} className="py-3 first:pt-0 last:pb-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-medium">{r.topic_name ?? "General"}</span>
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                            {r.status ?? ""}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between mt-1">
+                          <span className="text-xs text-muted">
+                            {r.total_score != null ? `${r.total_score}/${r.max_score ?? ""}` : r.status ?? ""}
+                          </span>
+                          <span className="text-xs text-muted">{formatDate(r.created_at)}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Action

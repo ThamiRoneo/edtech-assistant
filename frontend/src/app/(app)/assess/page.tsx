@@ -41,12 +41,23 @@ export default function Assess() {
   const [topicId, setTopicId] = useState("");
 
   useEffect(() => {
+    const requestedTopicId =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("topic_id")
+        : null;
     api
       .get("/mastery/")
       .then((res) => {
         const rows: Topic[] = Array.isArray(res.data?.data) ? res.data.data : [];
         setTopics(rows);
-        if (rows[0]?.topic_id) setTopicId(rows[0].topic_id);
+        if (
+          requestedTopicId &&
+          rows.some((row) => row.topic_id === requestedTopicId)
+        ) {
+          setTopicId(requestedTopicId);
+        } else if (rows[0]?.topic_id) {
+          setTopicId(rows[0].topic_id);
+        }
       })
       .catch(() => {
         // Topic selection is optional; assessment generation still works.

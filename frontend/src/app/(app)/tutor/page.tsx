@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { API_BASE, getAuthHeaders } from "@/lib/api";
+import api, { API_BASE, getAuthHeaders } from "@/lib/api";
+
+type Topic = {
+  topic_id?: string;
+  topic?: string;
+};
 
 const SUGGESTIONS = [
   "Help me solve 3x + 5 = 20",
@@ -23,7 +28,36 @@ export default function Tutor() {
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [topicId, setTopicId] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const requestedTopicId =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("topic_id")
+        : null;
+    api
+      .get("/mastery/")
+      .then((res) => {
+        if (!alive) return;
+        const rows: Topic[] = Array.isArray(res.data?.data) ? res.data.data : [];
+        setTopics(rows);
+        if (
+          requestedTopicId &&
+          rows.some((row) => row.topic_id === requestedTopicId)
+        ) {
+          setTopicId(requestedTopicId);
+        }
+      })
+      .catch(() => {
+        // Topic selection is optional; the tutor still works without it.
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -44,7 +78,10 @@ export default function Tutor() {
       const res = await fetch(`${API_BASE}/tutor/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await getAuthHeaders()) },
-        body: JSON.stringify({ message: userMsg }),
+        body: JSON.stringify({
+          message: userMsg,
+          ...(topicId ? { topic_id: topicId } : {}),
+        }),
       });
 
       if (!res.ok) {
@@ -110,11 +147,30 @@ export default function Tutor() {
 
   return (
     <div className="max-w-3xl h-[calc(100vh-13rem)] flex flex-col">
-      <div className="mb-3">
-        <h1 className="text-2xl font-bold tracking-tight">Socratic tutor</h1>
-        <p className="text-sm text-muted mt-0.5">
-          I ask questions to guide you, not to give the answer away.
-        </p>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Socratic tutor</h1>
+          <p className="text-sm text-muted mt-0.5">
+            I ask questions to guide you, not to give the answer away.
+          </p>
+        </div>
+        <label htmlFor="tutor-topic" className="flex items-center gap-2 text-xs font-semibold text-muted">
+          Topic
+          <select
+            id="tutor-topic"
+            aria-label="Tutor topic"
+            value={topicId}
+            onChange={(e) => setTopicId(e.target.value)}
+            className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option value="">General</option>
+            {topics.map((t) => (
+              <option key={t.topic_id} value={t.topic_id}>
+                {t.topic ?? "Topic"}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="flex-1 overflow-y-auto scrollbar-thin rounded-xl border border-border bg-surface p-4 space-y-3">

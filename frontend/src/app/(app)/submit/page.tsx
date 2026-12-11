@@ -14,7 +14,12 @@ type Mark = {
   max_score?: number | null;
   feedback?: string | null;
   graded_by?: string | null;
+  scores?: { name?: string; score?: number; max?: number; comment?: string }[] | null;
 };
+
+type UploadedImage = { name: string; key: string };
+
+const MAX_IMAGES = 5;
 
 const TERMINAL_STATUSES = new Set(["graded", "failed", "needs_review"]);
 
@@ -34,6 +39,9 @@ export default function Submit() {
   const [status, setStatus] = useState<string | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [images, setImages] = useState<UploadedImage[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const activeRef = useRef(true);
 
   useEffect(() => {
@@ -75,8 +83,60 @@ export default function Submit() {
     setStatus("Still grading — check this page again shortly.");
   }
 
+  async function uploadFile(file: File): Promise<UploadedImage> {
+    const presign = await api.post("/uploads/presigned", {
+      filename: file.name,
+      content_type: file.type,
+    });
+    const { upload_url: uploadUrl, key } = presign.data as {
+      upload_url: string;
+      key: string;
+    };
+    const put = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": file.type },
+      body: file,
+    });
+    if (!put.ok) throw new Error(`Upload failed for ${file.name} (${put.status})`);
+    return { name: file.name, key };
+  }
+
+  async function onFilesSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setError(null);
+    setUploading(true);
+    try {
+      const room = Math.max(0, MAX_IMAGES - images.length);
+      const chosen = Array.from(files).slice(0, room);
+      const uploaded: UploadedImage[] = [];
+      let uploadError: unknown = null;
+      for (const file of chosen) {
+        try {
+          uploaded.push(await uploadFile(file));
+        } catch (e: unknown) {
+          uploadError = e;
+        }
+      }
+      if (uploaded.length > 0) {
+        setImages((prev) => [...prev, ...uploaded].slice(0, MAX_IMAGES));
+      }
+      if (uploadError) {
+        setError(errorMessage(uploadError, "Unable to upload photo."));
+      } else if (files.length > room) {
+        setError(`Only ${MAX_IMAGES} images per submission.`);
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function removeImage(key: string) {
+    setImages((prev) => prev.filter((img) => img.key !== key));
+  }
+
   async function submit() {
-    if (!text.trim()) return;
+    if (uploading) return;
+    if (!text.trim() && images.length === 0) return;
     setLoading(true);
     setStatus(null);
     setMark(null);
@@ -84,10 +144,11 @@ export default function Submit() {
     try {
       const res = await api.post("/submissions/", {
         content_text: text,
-        image_keys: [],
+        image_keys: images.map((img) => img.key),
         ...(topicId ? { topic_id: topicId } : {}),
       });
       setText("");
+      setImages([]);
       setStatus(`Submitted (${res.data.status}). Waiting for grading…`);
       await pollForGrade(String(res.data.id));
     } catch (submitError: unknown) {
@@ -138,21 +199,52 @@ export default function Submit() {
           rows={10}
           className="mt-2 w-full resize-y rounded-lg border border-border bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-primary"
         />
+        {images.length > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {images.map((img) => (
+              <li
+                key={img.key}
+                className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-1.5 text-xs"
+              >
+                <span className="truncate">{img.name}</span>
+                <button
+                  type="button"
+                  onClick={() => removeImage(img.key)}
+                  className="shrink-0 font-semibold text-muted hover:text-danger"
+                  aria-label={`Remove ${img.name}`}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              onChange={(e) => {
+                void onFilesSelected(e.currentTarget.files);
+                e.currentTarget.value = "";
+              }}
+            />
             <button
               type="button"
-              disabled
-              title="Image upload coming shortly"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted hover:bg-primary/5 disabled:cursor-not-allowed disabled:opacity-60"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploading || images.length >= MAX_IMAGES}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted hover:bg-primary/5 hover:text-foreground disabled:opacity-60"
             >
-              <PhotoIcon /> Upload photo
+              <PhotoIcon /> {uploading ? "Uploading…" : "Upload photo"}
             </button>
-            <span className="text-xs text-muted">Text-only in this demo</span>
+            <span className="text-xs text-muted">Images are graded with your rubric</span>
           </div>
           <button
             onClick={submit}
-            disabled={loading || !text.trim()}
+            disabled={loading || uploading || (!text.trim() && images.length === 0)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-600 disabled:opacity-50"
           >
             {loading ? "Grading…" : "Submit for grading"}
@@ -184,6 +276,21 @@ export default function Submit() {
             </p>
           ) : (
             <p className="mt-2 text-sm text-muted">{mark.feedback}</p>
+          )}
+          {Array.isArray(mark.scores) && mark.scores.length > 0 && (
+            <ul className="mt-3 space-y-2 border-t border-border/60 pt-3">
+              {mark.scores.map((s, i) => (
+                <li key={`${s.name ?? "criterion"}-${i}`} className="flex items-start justify-between gap-3 text-sm">
+                  <div>
+                    <span className="font-medium">{s.name ?? "Criterion"}</span>
+                    {s.comment && <p className="mt-0.5 text-xs text-muted">{s.comment}</p>}
+                  </div>
+                  <span className="shrink-0 font-semibold text-foreground">
+                    {s.score ?? 0} / {s.max ?? 0}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

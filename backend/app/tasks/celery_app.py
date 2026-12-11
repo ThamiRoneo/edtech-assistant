@@ -19,5 +19,10 @@ celery_app = Celery(
     backend=broker_url,
     include=["app.tasks.grading"],
 )
-celery_app.conf.broker_use_ssl = {"ssl_cert_reqs": ssl.CERT_NONE}
-celery_app.conf.redis_backend_use_ssl = {"ssl_cert_reqs": ssl.CERT_NONE}
+# Only apply SSL options for rediss:// URLs; passing them with a plain
+# redis:// scheme makes Celery's Redis backend raise
+# E_REDIS_SSL_PARAMS_AND_SCHEME_MISMATCH, so local plain-Redis stacks
+# (docker-compose) could never start the worker.
+if broker_url.startswith("rediss://"):
+    celery_app.conf.broker_use_ssl = {"ssl_cert_reqs": ssl.CERT_NONE}
+    celery_app.conf.redis_backend_use_ssl = {"ssl_cert_reqs": ssl.CERT_NONE}

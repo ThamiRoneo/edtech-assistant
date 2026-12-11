@@ -9,7 +9,7 @@
 
 ## Local object storage (MinIO)
 The local compose stack runs MinIO (`minio` on `127.0.0.1:9000`, console `127.0.0.1:9001`)
-and a one-shot `minio-init` service that creates the `edtech-uploads` bucket (private).
+and a one-shot `minio-init` service that creates the `opengrade-uploads` bucket (private).
 Backend/celery wait for MinIO healthy + init completed before starting.
 - In-stack S3 endpoint: `S3_ENDPOINT=http://minio:9000` (see `.env.example`, copy to `.env`).
 - Host-run backend against local MinIO: `S3_ENDPOINT=http://localhost:9000`.

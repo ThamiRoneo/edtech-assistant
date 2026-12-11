@@ -20,7 +20,7 @@ class Settings:
         self.LLM_MODEL_GRADE = os.getenv("LLM_MODEL_GRADE", "gpt-4o-mini")
         self.LLM_MODEL_TUTOR = os.getenv("LLM_MODEL_TUTOR", "gpt-4o")
         self.S3_ENDPOINT = os.getenv("S3_ENDPOINT", "")
-        self.S3_BUCKET = os.getenv("S3_BUCKET", "edtech-uploads")
+        self.S3_BUCKET = os.getenv("S3_BUCKET", "opengrade-uploads")
         self.S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "")
         self.S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "")
         self.S3_REGION = os.getenv("S3_REGION", "us-east-1")

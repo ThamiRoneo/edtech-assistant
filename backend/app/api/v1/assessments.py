@@ -1,3 +1,5 @@
+import random
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +31,18 @@ class SubmitReq(BaseModel):
     answers: dict[str, str] = {}
 
 
+def _recently_asked(db: Session, user_id, topic_id) -> set[str]:
+    recent = (
+        db.query(AssessmentItem.question_text)
+        .join(Assessment, Assessment.id == AssessmentItem.assessment_id)
+        .filter(Assessment.user_id == user_id)
+        .order_by(Assessment.created_at.desc())
+        .limit(25)
+        .all()
+    )
+    return {row[0] for row in recent}
+
+
 @router.post("/generate")
 def generate(req: GenReq, db: Session = Depends(get_db), user=Depends(get_current_user)):
     clerk_id = user.get("sub")
@@ -36,40 +50,51 @@ def generate(req: GenReq, db: Session = Depends(get_db), user=Depends(get_curren
     if not u:
         raise NotFoundError("User not found")
 
-    difficulty = 0.5
-    if req.topic_id:
-        m = db.query(Mastery).filter(Mastery.user_id == u.id, Mastery.topic_id == req.topic_id).first()
-        if m and m.score is not None:
-            # lower mastery -> higher difficulty
-            difficulty = max(0.2, min(0.9, 1.0 - m.score))
-
-    pool = MATH_QUESTIONS
-    topic_name = None
+    topic = None
     if req.topic_id:
         topic = db.query(Topic).filter(Topic.id == req.topic_id).first()
-        if topic:
-            topic_name = topic.name
-        selected = [q for q in MATH_QUESTIONS if q["topic"] == topic_name]
-        if selected:
-            pool = selected
+        if not topic:
+            raise NotFoundError("Topic not found")
+
+    # Adaptive target: practice near the student's current mastery
+    # (low mastery -> easier questions, high mastery -> harder).
+    difficulty = 0.4
+    if topic:
+        m = db.query(Mastery).filter(Mastery.user_id == u.id, Mastery.topic_id == topic.id).first()
+        if m and m.score is not None:
+            difficulty = max(0.2, min(0.9, m.score))
+
+    if topic:
+        pool = [q for q in MATH_QUESTIONS if q["topic"].lower() == topic.name.lower()]
+        if not pool:
+            raise NotFoundError("No practice questions available for this topic yet")
+    else:
+        pool = list(MATH_QUESTIONS)
 
     ranked = sorted(pool, key=lambda q: abs(q["difficulty"] - difficulty))
-    if not ranked:
-        ranked = MATH_QUESTIONS
-    repeated = (ranked * ((req.count // len(ranked)) + 1))[: req.count]
 
-    a = Assessment(user_id=u.id, topic_id=req.topic_id, difficulty=difficulty, status="ready")
+    asked_recently = _recently_asked(db, u.id, topic.id if topic else None)
+    fresh = [q for q in ranked if q["question"] not in asked_recently]
+    candidates = fresh if len(fresh) >= req.count else ranked
+
+    # Shuffle within a window around the target difficulty for variety,
+    # never repeating a question inside one assessment.
+    window = candidates[: max(req.count * 2, req.count)]
+    random.SystemRandom().shuffle(window)
+    selected = window[: req.count]
+
+    a = Assessment(user_id=u.id, topic_id=topic.id if topic else req.topic_id, difficulty=difficulty, status="ready")
     db.add(a)
     db.commit()
     db.refresh(a)
 
-    for q in repeated:
+    for q in selected:
         item = AssessmentItem(
             assessment_id=a.id,
             question_text=q["question"],
             choices=q["choices"],
             correct_answer=q["answer"],
-            explanation=f"Review {q['topic']} fundamentals.",
+            explanation=q.get("explanation") or f"Review {q['topic']} fundamentals.",
         )
         db.add(item)
     db.commit()
@@ -86,10 +111,18 @@ def generate(req: GenReq, db: Session = Depends(get_db), user=Depends(get_curren
 
 
 @router.get("/bank")
-def get_bank(page: PaginationParams = Depends(), db: Session = Depends(get_db)):
-    from app.services.question_bank import MATH_QUESTIONS
+def get_bank(page: PaginationParams = Depends(), db: Session = Depends(get_db), user=Depends(get_current_user)):
+    # Authenticated, and answers are never exposed here.
     total = len(MATH_QUESTIONS)
-    items = MATH_QUESTIONS[page.offset:page.offset + page.limit]
+    items = [
+        {
+            "topic": q["topic"],
+            "question": q["question"],
+            "choices": q["choices"],
+            "difficulty": q["difficulty"],
+        }
+        for q in MATH_QUESTIONS[page.offset:page.offset + page.limit]
+    ]
     return {"items": items, "total": total, "limit": page.limit, "offset": page.offset}
 
 
@@ -125,13 +158,15 @@ def submit_assessment(
     if not assessment:
         raise NotFoundError("Assessment not found")
 
+    already_completed = assessment.status == "completed"
+
     items = db.query(AssessmentItem).filter(AssessmentItem.assessment_id == assessment_id).all()
-    total = len(items) or 1
+    total = len(items)
     score = 0
     results = []
     for it in items:
         answer = req.answers.get(str(it.id))
-        correct = bool(it.correct_answer) and answer == it.correct_answer
+        correct = bool(it.correct_answer) and (answer or "").strip() == it.correct_answer.strip()
         if correct:
             score += 1
         results.append(
@@ -143,8 +178,9 @@ def submit_assessment(
             }
         )
 
-    percentage = score / total
-    if assessment.topic_id:
+    percentage = (score / total) if total else 0.0
+    # Idempotent: only the first submit updates mastery.
+    if not already_completed and items and assessment.topic_id:
         m = db.query(Mastery).filter(
             Mastery.user_id == u.id, Mastery.topic_id == assessment.topic_id
         ).first()
@@ -153,7 +189,7 @@ def submit_assessment(
             db.add(m)
         else:
             alpha = 0.3
-            m.score = alpha * percentage + (1 - alpha) * (m.score or 0)
+            m.score = max(0.0, min(1.0, alpha * percentage + (1 - alpha) * (m.score or 0)))
             m.attempts = (m.attempts or 0) + 1
 
     assessment.status = "completed"

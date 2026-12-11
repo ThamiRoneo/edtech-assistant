@@ -1,8 +1,5 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
-from redis import Redis
-import os
-import json
 
 from app.core.db import get_db
 from app.core.security import get_current_user
@@ -12,10 +9,10 @@ from app.models.mastery import Mastery
 from app.models.topic import Topic
 
 router = APIRouter()
-try:
-    redis_client = Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379/0"), decode_responses=True)
-except Exception:
-    redis_client = None
+
+# Single source of truth for mastery bands (also used by dashboard).
+MASTERED_THRESHOLD = 0.75
+GAP_THRESHOLD = 0.6
 
 
 @router.get("/")
@@ -25,37 +22,52 @@ def get_mastery(
     db: Session = Depends(get_db),
     user=Depends(get_current_user),
 ):
+    # No response cache: mastery changes on every grade/assessment, and a
+    # stale cache previously hid updates for up to 5 minutes.
     clerk_id = user.get("sub")
-    cache_key = f"mastery:{clerk_id}:{page}:{page_size}"
-    if redis_client:
-        try:
-            cached = redis_client.get(cache_key)
-            if cached:
-                return json.loads(cached)
-        except Exception:
-            pass
     u = db.query(User).filter(User.clerk_id == clerk_id).first()
     if not u:
-        result = PaginatedResponse.create([], 0, page, page_size)
-        return result
+        return PaginatedResponse.create([], 0, page, page_size)
     query = db.query(Mastery, Topic).join(Topic, Topic.id == Mastery.topic_id).filter(Mastery.user_id == u.id)
     total_items = query.count()
     rows = query.offset((page - 1) * page_size).limit(page_size).all()
-    items = [{"topic_id": str(m.topic_id), "topic": t.name, "score": m.score, "attempts": m.attempts} for m, t in rows]
-    result = PaginatedResponse.create(items, total_items, page, page_size)
-    if redis_client:
-        try:
-            redis_client.setex(cache_key, 300, json.dumps(result))
-        except Exception:
-            pass
-    return result
+    items = [
+        {
+            "topic_id": str(m.topic_id),
+            "topic": t.name,
+            "score": m.score,
+            "attempts": m.attempts,
+            "gap": (m.score or 0) < GAP_THRESHOLD,
+            "mastered": (m.score or 0) >= MASTERED_THRESHOLD,
+        }
+        for m, t in rows
+    ]
+    return PaginatedResponse.create(items, total_items, page, page_size)
 
 
 @router.get("/gaps")
-def get_gaps(threshold: float = 0.6, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def get_gaps(threshold: float = GAP_THRESHOLD, db: Session = Depends(get_db), user=Depends(get_current_user)):
     clerk_id = user.get("sub")
     u = db.query(User).filter(User.clerk_id == clerk_id).first()
     if not u:
         return []
-    rows = db.query(Mastery, Topic).join(Topic, Topic.id == Mastery.topic_id).filter(Mastery.user_id == u.id, Mastery.score < threshold).all()
-    return [{"topic_id": str(m.topic_id), "topic": t.name, "score": m.score} for m, t in rows]
+    rows = (
+        db.query(Mastery, Topic)
+        .join(Topic, Topic.id == Mastery.topic_id)
+        .filter(Mastery.user_id == u.id, Mastery.score < threshold)
+        .order_by(Mastery.score.asc())
+        .all()
+    )
+    return [
+        {
+            "topic_id": str(m.topic_id),
+            "topic": t.name,
+            "name": t.name,
+            "score": m.score,
+            "attempts": m.attempts,
+            "last_updated": m.last_updated.isoformat() if m.last_updated else None,
+            "threshold": threshold,
+            "recommended_action": "practice",
+        }
+        for m, t in rows
+    ]

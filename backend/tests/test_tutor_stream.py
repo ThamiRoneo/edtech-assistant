@@ -1,12 +1,19 @@
 from fastapi.testclient import TestClient
 
 from app.api.v1 import tutor as tutor_module
+from app.core.db import get_db
 from app.core.security import get_current_user
 from app.main import app
 
 
+class _StubSession:
+    def query(self, *args, **kwargs):
+        raise RuntimeError("no db in test")
+
+
 def _client():
     app.dependency_overrides[get_current_user] = lambda: {"sub": "demo-user"}
+    app.dependency_overrides[get_db] = lambda: _StubSession()
     return TestClient(app)
 
 
@@ -40,7 +47,7 @@ def test_tutor_streams_llm_tokens_and_saves_history(monkeypatch):
     assert "Let's " in response.text
     assert "reason together." in response.text
     assert "[DONE]" in response.text
-    history = stored["tutor:demo-user"]
+    history = stored["tutor:demo-user:default"]
     assert history[-1]["role"] == "assistant"
     assert history[-1]["content"] == "Let's reason together."
 

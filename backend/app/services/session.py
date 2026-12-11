@@ -21,9 +21,22 @@ class SessionService:
             return None
         try:
             data = self.client.get(key)
-            return json.loads(data) if data else None
+            if not data:
+                return None
+            value = json.loads(data)
+            # History must be a list of messages; anything else is poisoned.
+            return value if isinstance(value, list) else None
         except Exception:
             return None
+
+    def delete(self, key: str):
+        if not self.client:
+            return False
+        try:
+            self.client.delete(key)
+            return True
+        except Exception:
+            return False
 
     def set(self, key: str, value, ttl: int = 3600):
         if not self.client:

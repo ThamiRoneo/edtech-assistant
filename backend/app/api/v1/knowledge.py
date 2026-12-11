@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+import json
+
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Query
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, ConfigDict
 
@@ -13,21 +15,34 @@ from app.schemas.pagination import PaginationParams
 
 router = APIRouter()
 
+_MAX_INGEST_BYTES = 5 * 1024 * 1024
+
+
+def _usable_embedding(emb) -> bool:
+    return bool(emb) and len(emb) == 1536 and any(x != 0 for x in emb)
+
 
 @router.post("/ingest")
 async def ingest(file: UploadFile = File(...), db: Session = Depends(get_db), user=Depends(get_current_user)):
     content = await file.read()
+    if len(content) > _MAX_INGEST_BYTES:
+        raise HTTPException(status_code=413, detail="File too large (max 5 MB)")
     text = ingestion_service.extract_text(file.filename, content)
     if not text:
         raise HTTPException(status_code=400, detail="Could not extract text")
     chunks = ingestion_service.chunk_text(text)
-    embeddings = ingestion_service.embed_chunks(chunks)
+    embeddings = embedding_service.embed_batch(chunks)
     count = 0
     for c, emb in zip(chunks, embeddings):
-        if emb and len(emb) == 1536:
-            db.add(KnowledgeChunk(source=file.filename, content=c, embedding=emb))
-        else:
-            db.add(KnowledgeChunk(source=file.filename, content=c))
+        embedding = emb if _usable_embedding(emb) else None
+        db.add(
+            KnowledgeChunk(
+                source=file.filename,
+                content=c,
+                embedding=embedding,
+                metadata_=json.dumps({"source_file": file.filename}),
+            )
+        )
         count += 1
     db.commit()
     return {"status": "ingested", "chunks": count}
@@ -37,11 +52,26 @@ async def ingest(file: UploadFile = File(...), db: Session = Depends(get_db), us
 def seed(db: Session = Depends(get_db), user=Depends(get_current_user)):
     count = 0
     for item in CURRICULUM_SEED:
+        exists = (
+            db.query(KnowledgeChunk)
+            .filter(
+                KnowledgeChunk.source == item["source"],
+                KnowledgeChunk.content == item["content"],
+            )
+            .first()
+        )
+        if exists:
+            continue
         emb = embedding_service.embed_text(item["content"])
-        if emb and len(emb) == 1536:
-            db.add(KnowledgeChunk(source=item["source"], content=item["content"], embedding=emb))
-        else:
-            db.add(KnowledgeChunk(source=item["source"], content=item["content"]))
+        embedding = emb if _usable_embedding(emb) else None
+        db.add(
+            KnowledgeChunk(
+                source=item["source"],
+                content=item["content"],
+                embedding=embedding,
+                metadata_=json.dumps(item.get("metadata", {})),
+            )
+        )
         count += 1
     db.commit()
     return {"status": "seeded", "chunks": count}
@@ -62,10 +92,10 @@ def list_chunks(page: PaginationParams = Depends(), db: Session = Depends(get_db
 
 
 @router.get("/search")
-def search(q: str = "", k: int = 5, db: Session = Depends(get_db), user=Depends(get_current_user)):
+def search(q: str = "", k: int = Query(5, ge=1, le=20), db: Session = Depends(get_db), user=Depends(get_current_user)):
     if q:
         emb = embedding_service.embed_text(q)
-        if emb and len(emb) == 1536 and any(x != 0 for x in emb):
+        if _usable_embedding(emb):
             results = retrieval_service.search(db, emb, k=k)
             return results
     rows = db.query(KnowledgeChunk).filter(KnowledgeChunk.content.contains(q) if q else True).limit(k).all()

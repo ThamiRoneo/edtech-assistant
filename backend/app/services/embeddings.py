@@ -20,22 +20,23 @@ class EmbeddingService:
 
     def embed_text(self, text: str) -> List[float]:
         if not self.client:
-            # Return zero vector as fallback
-            return [0.0] * 1536
+            # Empty means "no embedding" — callers must not store/search
+            # a zero vector as if it were a real embedding.
+            return []
         try:
             resp = self.client.embeddings.create(model="text-embedding-3-small", input=text)
             return resp.data[0].embedding
         except Exception:
-            return [0.0] * 1536
+            return []
 
     def embed_batch(self, texts: List[str]) -> List[List[float]]:
         if not self.client:
-            return [[0.0] * 1536 for _ in texts]
+            return [[] for _ in texts]
         try:
             resp = self.client.embeddings.create(model="text-embedding-3-small", input=texts)
             return [d.embedding for d in resp.data]
         except Exception:
-            return [[0.0] * 1536 for _ in texts]
+            return [[] for _ in texts]
 
 
 embedding_service = EmbeddingService()

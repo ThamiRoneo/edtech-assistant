@@ -33,3 +33,10 @@ class SubmissionOut(BaseModel):
     image_keys: Optional[List[str]]
     status: str
     created_at: datetime
+
+
+class SubmissionListOut(SubmissionOut):
+    topic_name: Optional[str] = None
+    total_score: Optional[float] = None
+    max_score: Optional[float] = None
+    graded_by: Optional[str] = None

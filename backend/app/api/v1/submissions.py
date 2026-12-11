@@ -7,10 +7,11 @@ from app.core.db import get_db
 from app.core.security import get_current_user
 from app.core.errors import NotFoundError, ValidationError, ConflictError
 from app.core.rate_limit import rate_limit
-from app.schemas.submission import MarkOut, SubmissionCreate, SubmissionOut
+from app.schemas.submission import MarkOut, SubmissionCreate, SubmissionListOut, SubmissionOut
 from app.schemas.pagination import PaginationParams, PaginatedResponse
 from app.models.marks import Mark
 from app.models.submission import Submission
+from app.models.topic import Topic
 from app.models.user import User
 from app.tasks.grading import grade_submission
 from redis import Redis
@@ -27,6 +28,21 @@ def get_redis_client() -> Redis | None:
 
 
 redis_client = get_redis_client()
+
+_MAX_IMAGES = 5
+
+
+def _validate_submission(data: SubmissionCreate, clerk_id: str) -> None:
+    text = (data.content_text or "").strip()
+    keys = data.image_keys or []
+    if not text and not keys:
+        raise ValidationError("Provide solution text or at least one uploaded image")
+    if len(keys) > _MAX_IMAGES:
+        raise ValidationError(f"At most {_MAX_IMAGES} images per submission")
+    prefix = f"uploads/{clerk_id}/"
+    for key in keys:
+        if not key.startswith(prefix):
+            raise ValidationError("Image key does not belong to this user")
 
 
 @router.post("/", response_model=SubmissionOut)
@@ -45,6 +61,8 @@ def create_submission(
         db.add(u)
         db.commit()
         db.refresh(u)
+
+    _validate_submission(data, str(clerk_id))
 
     if idempotency_key and redis_client:
         request_hash = hashlib.sha256(json.dumps(data.model_dump(), sort_keys=True).encode()).hexdigest()
@@ -82,7 +100,7 @@ def create_submission(
     return sub
 
 
-@router.get("/", response_model=PaginatedResponse[SubmissionOut])
+@router.get("/", response_model=PaginatedResponse[SubmissionListOut])
 def list_submissions(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
@@ -93,9 +111,27 @@ def list_submissions(
     u = db.query(User).filter(User.clerk_id == clerk_id).first()
     if not u:
         return PaginatedResponse.create([], 0, page, page_size)
-    query = db.query(Submission).filter(Submission.user_id == u.id).order_by(Submission.created_at.desc())
+    query = (
+        db.query(Submission, Topic.name, Mark)
+        .outerjoin(Topic, Topic.id == Submission.topic_id)
+        .outerjoin(Mark, Mark.submission_id == Submission.id)
+        .filter(Submission.user_id == u.id)
+        .order_by(Submission.created_at.desc())
+    )
     total_items = query.count()
-    items = query.offset((page - 1) * page_size).limit(page_size).all()
+    rows = query.offset((page - 1) * page_size).limit(page_size).all()
+    items = []
+    for sub, topic_name, mark in rows:
+        item = SubmissionOut.model_validate(sub).model_dump()
+        item.update(
+            {
+                "topic_name": topic_name,
+                "total_score": mark.total_score if mark else None,
+                "max_score": mark.max_score if mark else None,
+                "graded_by": mark.graded_by if mark else None,
+            }
+        )
+        items.append(item)
     return PaginatedResponse.create(items, total_items, page, page_size)
 
 

@@ -6,7 +6,7 @@ except Exception:
     ClientError = Exception
 
 from app.core.config import settings
-from typing import Optional
+from typing import Optional, Tuple
 
 
 class StorageService:
@@ -25,6 +25,10 @@ class StorageService:
                 self.client = None
         self.bucket = settings.S3_BUCKET
 
+    @property
+    def is_configured(self) -> bool:
+        return self.client is not None
+
     def generate_presigned_put(self, key: str, content_type: str = "application/octet-stream", expires_in: int = 3600) -> Optional[str]:
         if not self.client:
             return None
@@ -35,6 +39,29 @@ class StorageService:
                 ExpiresIn=expires_in,
             )
             return url
+        except Exception:
+            return None
+
+    def generate_presigned_get(self, key: str, expires_in: int = 3600) -> Optional[str]:
+        if not self.client:
+            return None
+        try:
+            return self.client.generate_presigned_url(
+                "get_object",
+                Params={"Bucket": self.bucket, "Key": key},
+                ExpiresIn=expires_in,
+            )
+        except Exception:
+            return None
+
+    def get_object_bytes(self, key: str) -> Optional[Tuple[bytes, Optional[str]]]:
+        """Download an object, returning (bytes, content_type) or None."""
+        if not self.client:
+            return None
+        try:
+            resp = self.client.get_object(Bucket=self.bucket, Key=key)
+            body = resp["Body"].read()
+            return body, resp.get("ContentType")
         except Exception:
             return None
 

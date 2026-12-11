@@ -1,9 +1,15 @@
+import { auth } from "@clerk/nextjs/server";
 import Rail from "@/components/Rail";
 import TopBar from "@/components/TopBar";
 import Footer from "@/components/Footer";
 import DemoGate from "@/components/DemoGate";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  // Protect every (app) route with Clerk, unless explicit demo mode is on
+  // (NEXT_PUBLIC_DEMO_MODE=true, aligned with backend DEMO_MODE).
+  if (process.env.NEXT_PUBLIC_DEMO_MODE !== "true") {
+    await auth.protect();
+  }
   return (
     <DemoGate>
       <div className="flex">

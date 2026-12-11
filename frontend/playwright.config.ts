@@ -45,6 +45,9 @@ export default defineConfig({
       // Deterministic backend target for E2E: the demo-token fetch fails
       // fast locally and DemoGate renders the app shell regardless.
       NEXT_PUBLIC_API_URL: "http://localhost:8000/api/v1",
+      // App-shell specs run unauthenticated against the demo path; the
+      // backend demo-token mint simply fails and DemoGate renders anyway.
+      NEXT_PUBLIC_DEMO_MODE: "true",
       // Locally, frontend/.env.local supplies real Clerk keys. In CI there
       // is no .env.local, so fall back to the same dummy key used by the
       // lint/build workflow. Real keys in the environment still win.

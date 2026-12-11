@@ -2,16 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { mintDemoToken } from "@/lib/demo";
+import { DEMO_MODE_ENABLED } from "@/lib/api";
 
 export default function DemoGate({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!DEMO_MODE_ENABLED);
   const [demoMode, setDemoMode] = useState(false);
 
   useEffect(() => {
+    // Demo minting is explicit opt-in (NEXT_PUBLIC_DEMO_MODE=true, aligned
+    // with backend DEMO_MODE). Otherwise render immediately as Clerk auth.
+    if (!DEMO_MODE_ENABLED) {
+      return;
+    }
     let active = true;
     void mintDemoToken().then((demo) => {
       if (!active) return;

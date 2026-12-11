@@ -9,6 +9,7 @@ from app.models.mastery import Mastery
 from app.models.topic import Topic
 from app.models.submission import Submission
 from app.models.marks import Mark
+from app.services.prereq_graph import annotate_readiness
 
 router = APIRouter()
 
@@ -36,19 +37,25 @@ def get_summary(db: Session = Depends(get_db), user=Depends(get_current_user)):
         .order_by(Topic.name.asc())
         .all()
     )
-    topics = [
-        {
-            "id": str(m.topic_id),
-            "topic_id": str(m.topic_id),
-            "name": t.name,
-            "topic": t.name,
-            "score": m.score or 0.0,
-            "attempts": m.attempts or 0,
-            "gap": (m.score or 0.0) < GAP_THRESHOLD,
-            "mastered": (m.score or 0.0) >= MASTERED_THRESHOLD,
-        }
-        for m, t in rows
-    ]
+    readiness = annotate_readiness(db, u.id, [m.topic_id for m, _ in rows])
+    topics = []
+    for m, t in rows:
+        r = readiness.get(str(m.topic_id), {})
+        topics.append(
+            {
+                "id": str(m.topic_id),
+                "topic_id": str(m.topic_id),
+                "name": t.name,
+                "topic": t.name,
+                "score": m.score or 0.0,
+                "attempts": m.attempts or 0,
+                "gap": (m.score or 0.0) < GAP_THRESHOLD,
+                "mastered": (m.score or 0.0) >= MASTERED_THRESHOLD,
+                "prerequisites": r.get("prerequisites", []),
+                "missing_prerequisites": r.get("missing_prerequisites", []),
+                "ready": r.get("ready", True),
+            }
+        )
 
     overall = (
         round(sum(t["score"] for t in topics) / len(topics), 4) if topics else 0.0

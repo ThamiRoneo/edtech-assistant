@@ -17,6 +17,7 @@ from app.services.session import session_service
 from app.models.user import User
 from app.models.mastery import Mastery
 from app.models.topic import Topic
+from app.services.prereq_graph import readiness_for_topic
 
 router = APIRouter()
 
@@ -73,6 +74,27 @@ def _student_context(db: Session, user_sub: str, topic_id: Optional[str], messag
                     f"The student's current mastery in {topic_name} is "
                     f"{round(m.score * 100)}%. Pitch hints accordingly."
                 )
+            readiness = readiness_for_topic(db, u.id, topic.id)
+            if readiness.get("prerequisites"):
+                mastered = [
+                    p["name"] for p in readiness["prerequisites"] if p["mastered"]
+                ]
+                missing = readiness["missing_prerequisites"]
+                if mastered:
+                    parts.append(
+                        f"Prerequisites already mastered for {topic_name}: "
+                        f"{', '.join(mastered)}."
+                    )
+                if missing:
+                    missing_text = ", ".join(
+                        f"{p['name']} ({round((p['score'] or 0) * 100)}%)"
+                        for p in missing
+                    )
+                    parts.append(
+                        f"Prerequisites not yet mastered for {topic_name}: "
+                        f"{missing_text}. Consider revisiting those foundations "
+                        "before advancing."
+                    )
         gaps = (
             db.query(Topic.name, Mastery.score)
             .join(Mastery, Mastery.topic_id == Topic.id)

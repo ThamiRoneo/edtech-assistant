@@ -1,3 +1,30 @@
+# Topics seeded by the knowledge seed endpoint (names match chunk metadata
+# "topic" values and question-bank topics, lower-cased in the bank).
+TOPIC_SEED = [
+    {"name": "fractions", "grade_level": "K-12"},
+    {"name": "ratios", "grade_level": "K-12"},
+    {"name": "percentages", "grade_level": "K-12"},
+    {"name": "algebra", "grade_level": "K-12"},
+    {"name": "geometry", "grade_level": "K-12"},
+    {"name": "graphs", "grade_level": "K-12"},
+]
+
+# Direct prerequisite edges: topic -> topics that must be mastered first.
+# Conservative and defensible for the seeded question bank:
+# - ratios need fraction simplification (GCD) to reduce/compare ratios.
+# - percentages are ratios per hundred and rely on fraction/decimal conversion.
+# - algebra equations here manipulate fractions.
+# - linear graphs (y = mx + c) need linear equations.
+# fractions and geometry are entry points (no prerequisites).
+PREREQUISITE_EDGES: dict[str, list[str]] = {
+    "fractions": [],
+    "geometry": [],
+    "ratios": ["fractions"],
+    "percentages": ["fractions", "ratios"],
+    "algebra": ["fractions"],
+    "graphs": ["algebra"],
+}
+
 CURRICULUM_SEED = [
     {"source": "k12_fractions.md", "content": "Fractions: numerator/denominator, simplify by GCD. To add fractions with different denominators, find a common denominator first, then add the numerators.", "metadata": {"grade": "K-12", "topic": "fractions"}},
     {"source": "k12_fractions.md", "content": "Fractions as decimals: divide the numerator by the denominator. 3/5 = 0.6. Compare fractions by converting to a common denominator or to decimals.", "metadata": {"grade": "K-12", "topic": "fractions"}},

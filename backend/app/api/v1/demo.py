@@ -1,11 +1,12 @@
 import json
 from typing import Any, Dict, List, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.rate_limit import rate_limit
 from app.core.security import create_demo_token
 from app.models.knowledge import KnowledgeChunk
 from app.models.mastery import Mastery
@@ -13,6 +14,7 @@ from app.models.rubric import Rubric
 from app.models.topic import Topic
 from app.models.user import User
 from app.services.curriculum import CURRICULUM_SEED
+from app.services.embeddings import embedding_service
 
 router = APIRouter()
 
@@ -71,10 +73,13 @@ def seed_demo_data(db: Session) -> Tuple[str, List[Dict[str, Any]]]:
             KnowledgeChunk.content == item["content"],
         ).first()
         if not exists:
+            emb = embedding_service.embed_text(item["content"])
+            embedding = emb if emb and len(emb) == 1536 and any(x != 0 for x in emb) else None
             db.add(
                 KnowledgeChunk(
                     source=item["source"],
                     content=item["content"],
+                    embedding=embedding,
                     metadata_=json.dumps(item.get("metadata", {})),
                 )
             )
@@ -84,7 +89,8 @@ def seed_demo_data(db: Session) -> Tuple[str, List[Dict[str, Any]]]:
 
 
 @router.post("/token")
-def issue_demo_token(db: Session = Depends(get_db)) -> Dict[str, Any]:
+@rate_limit(max_requests=10, window_seconds=900)
+def issue_demo_token(request: Request, db: Session = Depends(get_db)) -> Dict[str, Any]:
     if not settings.DEMO_MODE:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 

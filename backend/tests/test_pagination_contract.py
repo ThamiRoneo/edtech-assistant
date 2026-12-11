@@ -68,12 +68,18 @@ def test_knowledge_chunks_endpoint_uses_pagination_offset():
 
 
 def test_assessment_bank_endpoint_uses_pagination_offset():
-    response = TestClient(app).get(
-        "/api/v1/assessments/bank", params={"page": 2, "page_size": 1}
-    )
+    # Bank is authenticated and never exposes answers.
+    app.dependency_overrides[get_current_user] = lambda: {"sub": "demo-user"}
+    try:
+        response = TestClient(app).get(
+            "/api/v1/assessments/bank", params={"page": 2, "page_size": 1}
+        )
+    finally:
+        app.dependency_overrides.clear()
 
     assert response.status_code == 200
     body = response.json()
     assert body["offset"] == 1
     assert body["limit"] == 1
     assert len(body["items"]) == 1
+    assert "answer" not in body["items"][0]

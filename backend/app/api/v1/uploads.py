@@ -1,12 +1,21 @@
+import re
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
-import uuid
 
 from app.core.security import get_current_user
 from app.core.errors import BadRequestError
 from app.services.storage import storage_service
 
 router = APIRouter()
+
+ALLOWED_CONTENT_TYPES = {
+    "image/png",
+    "image/jpeg",
+    "image/jpg",
+    "image/webp",
+}
 
 
 class PresignReq(BaseModel):
@@ -21,14 +30,28 @@ class PresignResp(BaseModel):
     key: str
 
 
+def _safe_filename(filename: str) -> str:
+    base = filename.replace("\\", "/").rsplit("/", 1)[-1]
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", base).strip("._")
+    return safe or "upload"
+
+
 @router.post("/presigned", response_model=PresignResp)
 def presign(req: PresignReq, user=Depends(get_current_user)):
-    allowed = ["image/png", "image/jpeg", "image/jpg", "image/webp", "application/pdf"]
-    if req.content_type not in allowed and not req.content_type.startswith("image/"):
+    if req.content_type not in ALLOWED_CONTENT_TYPES:
         raise BadRequestError("Unsupported content type")
-    key = f"uploads/{uuid.uuid4()}-{req.filename}"
+    if not storage_service.is_configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Upload storage is not configured on the server",
+        )
+    # Namespace keys by owner so submissions can verify ownership.
+    owner = str(user.get("sub") or "unknown")
+    key = f"uploads/{owner}/{uuid.uuid4()}-{_safe_filename(req.filename)}"
     url = storage_service.generate_presigned_put(key, req.content_type)
     if not url:
-        # return a stub key for local dev without S3
-        return PresignResp(upload_url=f"http://localhost:9000/edtech-uploads/{key}", key=key)
+        raise HTTPException(
+            status_code=503,
+            detail="Could not create an upload URL; please try again",
+        )
     return PresignResp(upload_url=url, key=key)

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import api from "@/lib/api";
 
 type TopicSummary = {
@@ -114,6 +115,20 @@ export default function Mastery() {
                   <p className="mt-2 text-xs text-muted">
                     Practice this topic to close the gap.
                   </p>
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    <Link
+                      href={`/assess?topic_id=${encodeURIComponent(t.topic_id ?? t.id ?? "")}`}
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      Practice this topic
+                    </Link>
+                    <Link
+                      href={`/tutor?topic_id=${encodeURIComponent(t.topic_id ?? t.id ?? "")}`}
+                      className="text-xs font-semibold text-primary hover:underline"
+                    >
+                      Ask tutor
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>

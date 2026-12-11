@@ -44,6 +44,8 @@ class Settings:
                 missing.append("DATABASE_URL")
             if not self.REDIS_URL:
                 missing.append("REDIS_URL")
+        if self.DEMO_MODE and self.ENVIRONMENT == "production":
+            missing.append("DEMO_MODE (must be disabled in production)")
         if self.DEMO_MODE and not self.DEMO_JWT_SECRET:
             missing.append("DEMO_JWT_SECRET")
         if missing:

@@ -29,16 +29,20 @@ class IngestionService:
             return ""
 
     def chunk_text(self, text: str, chunk_size: int = 1000, chunk_overlap: int = 200) -> List[str]:
+        if chunk_overlap >= chunk_size:
+            chunk_overlap = chunk_size // 5
         if RecursiveCharacterTextSplitter:
             splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-            return splitter.split_text(text)
-        # simple fallback
-        chunks = []
-        i = 0
-        while i < len(text):
-            chunks.append(text[i : i + chunk_size])
-            i += chunk_size - chunk_overlap
-        return chunks
+            chunks = splitter.split_text(text)
+        else:
+            # simple fallback
+            chunks = []
+            i = 0
+            stride = max(1, chunk_size - chunk_overlap)
+            while i < len(text):
+                chunks.append(text[i : i + chunk_size])
+                i += stride
+        return [c.strip() for c in chunks if c and c.strip()]
 
 
 ingestion_service = IngestionService()

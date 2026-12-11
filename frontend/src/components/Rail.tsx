@@ -10,6 +10,7 @@ const NAV = [
   { href: "/mastery", label: "Mastery", icon: "mastery" },
   { href: "/assess", label: "Practice", icon: "assess" },
   { href: "/tutor", label: "Tutor", icon: "tutor" },
+  { href: "/submissions", label: "Submissions", icon: "submissions" },
 ];
 
 export default function Rail() {
@@ -98,6 +99,13 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
           <path d="M2 13V6a5 5 0 015-5h6a5 5 0 015 5v7" stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
           <path d="M7 16h4l-4 2v-2" stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+        </svg>
+      );
+    case "submissions":
+      return (
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path d="M5 2h9v14H5z" stroke={stroke} strokeWidth={sw} strokeLinejoin="round" />
+          <path d="M7.5 6h4M7.5 9h4M7.5 12h2.5" stroke={stroke} strokeWidth={sw} strokeLinecap="round" />
         </svg>
       );
     default:

@@ -14,6 +14,7 @@ from app.models.assessment import Assessment, AssessmentItem
 from app.models.mastery import Mastery
 from app.schemas.pagination import PaginationParams, PaginatedResponse
 from app.services.question_bank import MATH_QUESTIONS
+from app.services.prereq_graph import readiness_for_topic
 
 router = APIRouter()
 
@@ -100,9 +101,18 @@ def generate(req: GenReq, db: Session = Depends(get_db), user=Depends(get_curren
     db.commit()
 
     items = db.query(AssessmentItem).filter(AssessmentItem.assessment_id == a.id).all()
+    readiness = (
+        readiness_for_topic(db, u.id, topic.id)
+        if topic
+        else {"prerequisites": [], "missing_prerequisites": [], "ready": True}
+    )
     return {
         "assessment_id": str(a.id),
         "difficulty": difficulty,
+        "topic_id": str(topic.id) if topic else None,
+        "prerequisites": readiness["prerequisites"],
+        "missing_prerequisites": readiness["missing_prerequisites"],
+        "ready": readiness["ready"],
         "items": [
             {"id": str(it.id), "question_text": it.question_text, "choices": it.choices}
             for it in items

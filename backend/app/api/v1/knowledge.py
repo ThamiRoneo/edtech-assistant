@@ -10,6 +10,7 @@ from app.services.ingestion import ingestion_service
 from app.services.retrieval import retrieval_service
 from app.models.knowledge import KnowledgeChunk
 from app.services.curriculum import CURRICULUM_SEED
+from app.services.prereq_graph import seed_topics_and_prerequisites
 from app.services.embeddings import embedding_service
 from app.schemas.pagination import PaginationParams
 
@@ -74,7 +75,9 @@ def seed(db: Session = Depends(get_db), user=Depends(get_current_user)):
         )
         count += 1
     db.commit()
-    return {"status": "seeded", "chunks": count}
+    # Seed topics + prerequisite graph alongside chunks (idempotent).
+    graph = seed_topics_and_prerequisites(db)
+    return {"status": "seeded", "chunks": count, **graph}
 
 
 class SearchReq(BaseModel):

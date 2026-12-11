@@ -7,6 +7,7 @@ from app.schemas.pagination import PaginatedResponse
 from app.models.user import User
 from app.models.mastery import Mastery
 from app.models.topic import Topic
+from app.services.prereq_graph import annotate_readiness
 
 router = APIRouter()
 
@@ -31,17 +32,23 @@ def get_mastery(
     query = db.query(Mastery, Topic).join(Topic, Topic.id == Mastery.topic_id).filter(Mastery.user_id == u.id)
     total_items = query.count()
     rows = query.offset((page - 1) * page_size).limit(page_size).all()
-    items = [
-        {
-            "topic_id": str(m.topic_id),
-            "topic": t.name,
-            "score": m.score,
-            "attempts": m.attempts,
-            "gap": (m.score or 0) < GAP_THRESHOLD,
-            "mastered": (m.score or 0) >= MASTERED_THRESHOLD,
-        }
-        for m, t in rows
-    ]
+    readiness = annotate_readiness(db, u.id, [m.topic_id for m, _ in rows])
+    items = []
+    for m, t in rows:
+        r = readiness.get(str(m.topic_id), {})
+        items.append(
+            {
+                "topic_id": str(m.topic_id),
+                "topic": t.name,
+                "score": m.score,
+                "attempts": m.attempts,
+                "gap": (m.score or 0) < GAP_THRESHOLD,
+                "mastered": (m.score or 0) >= MASTERED_THRESHOLD,
+                "prerequisites": r.get("prerequisites", []),
+                "missing_prerequisites": r.get("missing_prerequisites", []),
+                "ready": r.get("ready", True),
+            }
+        )
     return PaginatedResponse.create(items, total_items, page, page_size)
 
 
@@ -58,16 +65,34 @@ def get_gaps(threshold: float = GAP_THRESHOLD, db: Session = Depends(get_db), us
         .order_by(Mastery.score.asc())
         .all()
     )
-    return [
-        {
-            "topic_id": str(m.topic_id),
-            "topic": t.name,
-            "name": t.name,
-            "score": m.score,
-            "attempts": m.attempts,
-            "last_updated": m.last_updated.isoformat() if m.last_updated else None,
-            "threshold": threshold,
-            "recommended_action": "practice",
-        }
-        for m, t in rows
-    ]
+    readiness = annotate_readiness(db, u.id, [m.topic_id for m, _ in rows])
+    gaps = []
+    for m, t in rows:
+        r = readiness.get(str(m.topic_id), {})
+        missing = r.get("missing_prerequisites", [])
+        if missing:
+            action = "learn_prerequisite"
+            rec_id = missing[0]["topic_id"]
+            rec_name = missing[0]["name"]
+        else:
+            action = "practice"
+            rec_id = str(m.topic_id)
+            rec_name = t.name
+        gaps.append(
+            {
+                "topic_id": str(m.topic_id),
+                "topic": t.name,
+                "name": t.name,
+                "score": m.score,
+                "attempts": m.attempts,
+                "last_updated": m.last_updated.isoformat() if m.last_updated else None,
+                "threshold": threshold,
+                "recommended_action": action,
+                "recommended_topic_id": rec_id,
+                "recommended_topic": rec_name,
+                "prerequisites": r.get("prerequisites", []),
+                "missing_prerequisites": missing,
+                "ready": r.get("ready", not missing),
+            }
+        )
+    return gaps

@@ -23,6 +23,14 @@ class Settings:
         self.S3_BUCKET = os.getenv("S3_BUCKET", "edtech-uploads")
         self.S3_ACCESS_KEY = os.getenv("S3_ACCESS_KEY", "")
         self.S3_SECRET_KEY = os.getenv("S3_SECRET_KEY", "")
+        self.S3_REGION = os.getenv("S3_REGION", "us-east-1")
+        # MinIO and some S3-compatible stores require path-style addressing
+        # (endpoint/bucket/key instead of bucket.endpoint/key).
+        self.S3_FORCE_PATH_STYLE = os.getenv("S3_FORCE_PATH_STYLE", "false").lower() == "true"
+        try:
+            self.S3_PRESIGN_EXPIRES = int(os.getenv("S3_PRESIGN_EXPIRES", "3600"))
+        except ValueError:
+            self.S3_PRESIGN_EXPIRES = 3600
         self.CORS_ORIGINS = [
             origin.strip()
             for origin in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
@@ -44,6 +52,13 @@ class Settings:
                 missing.append("DATABASE_URL")
             if not self.REDIS_URL:
                 missing.append("REDIS_URL")
+            # Image grading needs real object storage in production.
+            if not self.S3_ACCESS_KEY:
+                missing.append("S3_ACCESS_KEY")
+            if not self.S3_SECRET_KEY:
+                missing.append("S3_SECRET_KEY")
+            if not self.S3_BUCKET:
+                missing.append("S3_BUCKET")
         if self.DEMO_MODE and self.ENVIRONMENT == "production":
             missing.append("DEMO_MODE (must be disabled in production)")
         if self.DEMO_MODE and not self.DEMO_JWT_SECRET:

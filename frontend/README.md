@@ -18,11 +18,13 @@ Create `frontend/.env.local` (ignored by git):
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<clerk-publishable-key>
 CLERK_SECRET_KEY=<clerk-secret-key>
+NEXT_PUBLIC_DEMO_MODE=false
 ```
 
 - `NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000/api/v1`.
 - `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, and other `NEXT_PUBLIC_*` values are inlined at **build time**.
-- `CLERK_SECRET_KEY` is server-only and must not be exposed to client components.
+- `CLERK_SECRET_KEY` is server-only and must not be exposed to client components. App routes (`/dashboard`, `/submit`, …) are protected by Clerk (`src/proxy.ts` + `auth.protect()` in the `(app)` layout) and require it at runtime; without it, public pages still render but protected routes error.
+- `NEXT_PUBLIC_DEMO_MODE=true` (build-time) disables Clerk protection and enables the backend demo-token flow instead — for local demos/E2E only, and only with backend `DEMO_MODE=true`. Default `false`.
 - Keep real keys in local environment files or deployment secrets; do not commit them.
 
 ```bash
